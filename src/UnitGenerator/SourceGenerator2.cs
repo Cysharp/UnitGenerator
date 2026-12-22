@@ -1,4 +1,5 @@
 ﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Collections.Generic;
 using System.Data;
@@ -166,6 +167,9 @@ namespace UnitGenerator
             }
         }
 
+        prop.IsMessagePackV4 = symbols.MessagePackFormatterFactoryType != null;
+        prop.IsFileLocalTypeSupported = target.TargetNode.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: >= (LanguageVersion)1100 }; // C# 11
+
         return prop;
     }
 
@@ -189,6 +193,7 @@ using System.Numerics;
 """);
         if (prop.HasFlag(UnitGenerateOptions.MessagePackFormatter))
         {
+            // MessagePack.Formatters does not have the types to use here in v4, but the namespace exists.
             sb.AppendLine("""
 using MessagePack;
 using MessagePack.Formatters;
@@ -223,7 +228,7 @@ namespace {{ns}}
         if (prop.HasFlag(UnitGenerateOptions.MessagePackFormatter))
         {
             sb.AppendLine($$"""
-    [MessagePackFormatter(typeof({{unitTypeName}}MessagePackFormatter))]
+    [MessagePackFormatter(typeof({{unitTypeName}}MessagePackFormatter{{(prop.IsMessagePackV4 ? "<,>" : "")}}))]
 """);
         }
 
@@ -1052,7 +1057,11 @@ namespace {{ns}}
 """);
         } // End JsonConverter
 
-        if (prop.HasFlag(UnitGenerateOptions.MessagePackFormatter))
+        if (prop.HasFlag(UnitGenerateOptions.MessagePackFormatter) && prop.IsMessagePackV4)
+        {
+            MessagePackV4Emitter.EmitFormatter(sb, unitTypeName, innerTypeName);
+        }
+        else if (prop.HasFlag(UnitGenerateOptions.MessagePackFormatter))
         {
             sb.AppendLine($$"""
         // UnitGenerateOptions.MessagePackFormatter
@@ -1197,6 +1206,11 @@ namespace {{ns}}
             sb.AppendLine("}");
         }
 
+        if (prop.HasFlag(UnitGenerateOptions.MessagePackFormatter) && prop.IsMessagePackV4 && prop.IsFileLocalTypeSupported)
+        {
+            MessagePackV4Emitter.EmitModuleInitializerPolyfill(sb);
+        }
+
         var source = sb.ToString();
 
         // Add Source
@@ -1217,6 +1231,8 @@ namespace {{ns}}
         public UnitGenerateOptions Options { get; set; } = UnitGenerateOptions.None;
         public UnitArithmeticOperators ArithmeticOperators { get; set; } = UnitArithmeticOperators.All;
         public string? ToStringFormat { get; set; }
+        public bool IsMessagePackV4 { get; set; }
+        public bool IsFileLocalTypeSupported { get; set; }
 
         public UnitOfAttributeProperty(ITypeSymbol unitType, ITypeSymbol type, ReferenceSymbols referenceSymbols)
         {

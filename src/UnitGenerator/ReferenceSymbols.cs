@@ -17,6 +17,7 @@ class ReferenceSymbols
             SpanParsableInterface = compilation.GetTypeByMetadataName("System.ISpanParsable`1"),
             Utf8SpanFormattableInterface = compilation.GetTypeByMetadataName("System.IUtf8SpanFormattable"),
             Utf8SpanParsableInterface = compilation.GetTypeByMetadataName("System.IUtf8SpanParsable`1"),
+            MessagePackFormatterFactoryType = compilation.GetTypeByMetadataName("MessagePack.MessagePackFormatterFactory"),
         };
     }
 
@@ -28,4 +29,7 @@ class ReferenceSymbols
     public INamedTypeSymbol? SpanParsableInterface { get; private set; }
     public INamedTypeSymbol? Utf8SpanFormattableInterface { get; private set; }
     public INamedTypeSymbol? Utf8SpanParsableInterface { get; private set; }
+
+    /// <summary>Exists only on MessagePack for C# v4 or later.</summary>
+    public INamedTypeSymbol? MessagePackFormatterFactoryType { get; private set; }
 }

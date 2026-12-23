@@ -171,19 +171,19 @@ public readonly partial struct UserId;
 
 // -- generates
 
-[MessagePackFormatter(typeof(UserIdMessagePackFormatter))]
+[MessagePackFormatter(typeof(UserIdMessagePackFormatter<,>))]
 public readonly partial struct UserId 
 {
-    class UserIdMessagePackFormatter : IMessagePackFormatter<UserId>
+    class UserIdMessagePackFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, UserId>
     {
-        public void Serialize(ref MessagePackWriter writer, UserId value, MessagePackSerializerOptions options)
+        public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, UserId value)
         {
-            options.Resolver.GetFormatterWithVerify<int>().Serialize(ref writer, value.value, options);
+            buffer.WriteInt32(value.value);
         }
 
-        public UserId Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+        public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref UserId value)
         {
-            return new UserId(options.Resolver.GetFormatterWithVerify<int>().Deserialize(ref reader, options));
+            value = new UserId(buffer.ReadInt32());
         }
     }
 }
@@ -517,12 +517,16 @@ JsonSerializer.Serialize(dict);
 Implements MessagePack for C#'s `MessagePackFormatter`. It will be used `MessagePackSerializer` automatically.
 
 ```csharp
-[MessagePackFormatter(typeof(UserIdMessagePackFormatter))]
+[MessagePackFormatter(typeof(UserIdMessagePackFormatter<,>))]
 public readonly partial struct UserId
 {
-    class UserIdMessagePackFormatter : IMessagePackFormatter<UserId>
+    class UserIdMessagePackFormatter<TWriteBuffer, TReadBuffer> : IMessagePackFormatter<TWriteBuffer, TReadBuffer, UserId>
 }
 ```
+
+The generated code follows the version of MessagePack for C# that the project references. For v4, the formatter is automatically registered at the time of Module initialization (on Unity, `RuntimeInitializeOnLoadMethod`), so it also works with Native AOT and IL2CPP. For v2 and v3, `IMessagePackFormatter<UserId>` is generated. The serialized binary is the same.
+
+> With MessagePack for C# v4, if the target framework is older than .NET 5 and the language version is lower than C# 11, `System.Runtime.CompilerServices.ModuleInitializerAttribute` must be defined in the project. Unity does not need it.
 
 ### DapperTypeHandler
 
